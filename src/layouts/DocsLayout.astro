@@ -1,0 +1,233 @@
+---
+/**
+ * DocsLayout — three-column docs layout.
+ *
+ * Named slots for overrides (all optional, defaults render otherwise):
+ *   header, sidebar, toc, page-title, content-footer, pagination
+ */
+import { Icon } from '@/components/ui/icon';
+import BaseLayout from './BaseLayout.astro';
+import DocsSearchBody from './DocsSearchBody.astro';
+import DocsSidebar from './DocsSidebar.astro';
+import { getDocsMetadata } from './docs-metadata';
+import Header from '@/components/Header.astro';
+import { Banner } from '@/components/ui/banner';
+import { TOC, MobileTOC } from '@/components/ui/toc';
+import { Breadcrumbs } from '@/components/ui/breadcrumbs';
+import { Pagination } from '@/components/ui/pagination';
+import { ImageZoom } from '@/components/ui/image-zoom';
+import { PageActions } from '@/components/ui/page-actions';
+import { Badge } from '@/components/ui/badge';
+import type { DocsPageProps } from '@cloudflare/nimbus-docs/types';
+
+type Props = DocsPageProps & { audience?: 'human' };
+
+const {
+  title,
+  description,
+  sidebar,
+  headings,
+  breadcrumbs,
+  prevNext,
+  mode = 'doc',
+  banner,
+  head = [],
+  searchable,
+  noindex,
+  markdownUrl,
+  socialImage,
+  lastUpdated,
+  editUrl,
+  draft,
+  audience,
+  collection,
+  entryId
+} = Astro.props;
+
+const { versionStatus, homeHref, deprecationNotice } = await getDocsMetadata(
+  Astro.props
+);
+const isCustom = mode === 'custom';
+const showSidebar = sidebar !== false && !isCustom;
+
+// Below xl the On this page bar's own borders separate the header from the
+// content, so the header rule only draws where that bar is hidden.
+const hasMobileToc = headings !== false && headings.length > 0;
+const hasHeader = Astro.slots.has('header');
+const hasSidebar = Astro.slots.has('sidebar');
+const hasToc = Astro.slots.has('toc');
+const hasPageTitle = Astro.slots.has('page-title');
+const hasContentFooter = Astro.slots.has('content-footer');
+const hasPagination = Astro.slots.has('pagination');
+const showToc = headings !== false && (hasToc || headings.length > 0);
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  noindex={noindex || draft}
+  markdownUrl={markdownUrl}
+  socialImage={socialImage}
+  lastUpdated={lastUpdated}
+  head={head}
+  collection={collection}
+  entryId={entryId}
+>
+  <div class='flex flex-col min-h-screen'>
+    {hasHeader ? (
+      <slot name='header' />
+    ) : (
+      <Header
+        collection={collection}
+        entryId={entryId}
+        showSidebar={showSidebar}
+      />
+    )}
+
+    {isCustom ? (
+      <DocsSearchBody
+        as='main'
+        class='flex-1'
+        {searchable}
+        {noindex}
+        {versionStatus}
+      >
+        <slot />
+      </DocsSearchBody>
+    ) : (
+      <div class='flex-1 mx-auto w-full'>
+        <div class='flex'>
+          {sidebar !== false && (
+            <DocsSidebar {sidebar} custom={hasSidebar} {homeHref}>
+              <slot name='sidebar' />
+            </DocsSidebar>
+          )}
+
+          {/* No sidebar: a spacer the TOC's width keeps the body centred on the page. */}
+          {!showSidebar && showToc && (
+            <div
+              aria-hidden='true'
+              class='hidden xl:block w-(--nb-toc-width) shrink-0'
+            />
+          )}
+
+          <main id='main-content' tabindex='-1' class='flex-1 min-w-0'>
+            <div class='mx-auto max-w-(--nb-content-max) px-4 md:px-6 pt-6 pb-12'>
+              {deprecationNotice && (
+                <Banner variant='caution' content={deprecationNotice} />
+              )}
+              {banner && (
+                <Banner
+                  content={banner.content}
+                  variant={banner.type}
+                  dismissible={banner.dismissible}
+                />
+              )}
+              <Breadcrumbs items={breadcrumbs} class='pb-2' />
+              <DocsSearchBody as='div' {searchable} {noindex} {versionStatus}>
+                {hasPageTitle ? (
+                  <slot name='page-title' />
+                ) : (
+                  <Fragment>
+                    {/* The page header: title, description and page actions, as one styleable part. */}
+                    <div data-slot='page-header' class='mt-6'>
+                      <div class='flex items-center gap-3 flex-wrap'>
+                        <h1 class='docs-page-title text-foreground mb-0 [overflow-wrap:anywhere] [text-wrap:balance]'>
+                          {title}
+                        </h1>
+                        {draft && (
+                          <Badge text='Draft' variant='warning' size='medium' />
+                        )}
+                      </div>
+                      {description && (
+                        <p class='text-base leading-7 sm:text-lg sm:leading-7 text-muted-foreground mt-2 mb-2 [text-wrap:pretty]'>
+                          {description}
+                        </p>
+                      )}
+                      <PageActions
+                        markdownUrl={markdownUrl}
+                        lastUpdated={lastUpdated}
+                        class={description ? undefined : 'mt-3'}
+                        data-docs-page-actions={
+                          markdownUrl && lastUpdated ? '' : undefined
+                        }
+                      />
+                    </div>
+                    {hasMobileToc && (
+                      <div class='border-border bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-(--nb-header-height) z-20 -mx-4 mt-3 mb-6 border-y px-4 py-2 backdrop-blur md:-mx-6 md:px-6 xl:hidden'>
+                        <MobileTOC headings={headings} />
+                      </div>
+                    )}
+                    {(markdownUrl || audience === 'human') &&
+                      (audience === 'human' ? (
+                        <div
+                          class='mt-3 mb-6 flex items-center gap-3'
+                          role='none'
+                        >
+                          <div class='h-px flex-1 bg-border' />
+                          <Badge
+                            text='For humans'
+                            variant='success'
+                            size='small'
+                            class='font-mono uppercase border border-success/15'
+                          />
+                          <div class='h-px flex-1 bg-border' />
+                        </div>
+                      ) : (
+                        <div
+                          class={`mt-3 mb-6 h-px w-full bg-border ${hasMobileToc ? 'hidden xl:block' : ''}`}
+                          role='none'
+                        />
+                      ))}
+                    {!description && !markdownUrl && audience !== 'human' && (
+                      <div class='mb-4' />
+                    )}
+                  </Fragment>
+                )}
+                <article class='docs-content max-w-none'>
+                  <slot />
+                </article>
+                {hasContentFooter ? (
+                  <slot name='content-footer' />
+                ) : (
+                  editUrl && (
+                    <div class='mt-8 mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground'>
+                      <a
+                        href={editUrl}
+                        class='inline-flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors no-underline'
+                        target='_blank'
+                        rel='noopener'
+                      >
+                        <Icon name='ph:pencil-simple' class='w-3.5 h-3.5' />
+                        Edit this page
+                        <span class='sr-only'> (opens in a new tab)</span>
+                      </a>
+                    </div>
+                  )
+                )}
+              </DocsSearchBody>
+              {hasPagination ? (
+                <slot name='pagination' />
+              ) : (
+                <Pagination prevNext={prevNext} />
+              )}
+            </div>
+          </main>
+
+          {showToc && (
+            <div
+              data-nb-toc-scroll-host
+              class='hidden xl:block w-(--nb-toc-width) shrink-0 sticky top-(--nb-header-height) h-[calc(100vh-var(--nb-header-height))] overflow-y-auto'
+            >
+              <div class='pt-6 pb-8 ps-8 pe-6'>
+                {hasToc ? <slot name='toc' /> : <TOC headings={headings} />}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+  </div>
+
+  <ImageZoom />
+</BaseLayout>

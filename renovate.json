@@ -1,0 +1,49 @@
+{
+  "extends": [
+    "github>freecodecamp/renovate-config",
+    "github>freecodecamp/renovate-config:automerge"
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["@astrojs/check"],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash"
+    },
+    {
+      "description": "Docker updates wait for a person: no required check builds them.",
+      "matchManagers": ["dockerfile", "docker-compose", "devcontainer"],
+      "automerge": false
+    },
+    {
+      "description": "Vite+ pins its Vite core alias and Vitest. Update them in one PR and run `vp migrate` on its branch before merging.",
+      "groupName": "Vite+",
+      "matchPackageNames": [
+        "vite-plus",
+        "@voidzero-dev/vite-plus-core",
+        "vitest"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Review Astro and its Cloudflare build and adapter together.",
+      "groupName": "Astro on Cloudflare",
+      "matchPackageNames": ["astro", "@astrojs/cloudflare", "cf"]
+    },
+    {
+      "description": "Review the Astro template lint stack together.",
+      "groupName": "Astro template lint",
+      "matchPackageNames": [
+        "eslint",
+        "eslint-plugin-astro",
+        "@typescript-eslint/parser"
+      ]
+    },
+    {
+      "description": "Update Tailwind CSS and its Vite plugin together.",
+      "groupName": "Tailwind CSS",
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/vite"]
+    }
+  ]
+}

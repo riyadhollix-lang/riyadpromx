@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
+@import './code.css';
+/* Keep mobile action row breaks tied to available space, not to the widths
+   of labels as Lato replaces its fallback. The single row needs about 22rem. */
+@media (width < 40rem) {
+  [data-slot='page-header']:has(> [data-docs-page-actions]) {
+    container: docs-page-header / inline-size;
+  }
+
+  [data-docs-page-actions] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    justify-items: start;
+  }
+
+  @container docs-page-header (width >= 22rem) {
+    [data-docs-page-actions] {
+      grid-template-columns: repeat(3, minmax(0, max-content));
+    }
+  }
+}
+
+/* ---- Sidebar rows ---- */
+
+/* Rows are styled by position, not by class: a large sidebar repeats a row
+   thousands of times, so rows carry no class or data attribute. A link row is
+   any `li > a` in a sidebar, a group row its `details > summary`, and a
+   group's list its `details > ul`. The `.nb-sidebar-*` classes still work for
+   a row placed elsewhere. In the components layer so Tailwind utilities on a
+   row (a `line-through`) still win. */
+@layer components {
+  :is(.nb-sidebar-link, [data-nb-sidebar] li > a),
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary) {
+    display: flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--nb-radius);
+    padding: 0.25rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    color: var(--nb-muted-foreground);
+    overflow-wrap: break-word;
+  }
+  :is(.nb-sidebar-link, [data-nb-sidebar] li > a) {
+    text-decoration: none;
+  }
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary) {
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+  }
+  :is(
+    .nb-sidebar-row,
+    [data-nb-sidebar] details > summary
+  )::-webkit-details-marker {
+    display: none;
+  }
+  :is(.nb-sidebar-link, [data-nb-sidebar] li > a):hover,
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary):hover {
+    background-color: var(--nb-accent);
+    color: var(--nb-foreground);
+  }
+  :is(.nb-sidebar-link, [data-nb-sidebar] li > a)[aria-current='page'] {
+    background-color: var(--nb-selected);
+    color: var(--nb-foreground);
+    font-weight: 700;
+  }
+  :is(.nb-sidebar-link, [data-nb-sidebar] li > a):focus-visible,
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary):focus-visible {
+    outline-offset: -3px;
+  }
+  /* The group holds the current page. */
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary)[data-nb-active] {
+    color: var(--nb-foreground);
+  }
+  /* The caret, drawn once as a mask instead of an inline SVG per group. */
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary)::after {
+    content: '';
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    margin-inline: auto -1px;
+    background-color: currentColor;
+    opacity: 0.4;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M96 48l80 80-80 80' fill='none' stroke='black' stroke-width='24' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat center / contain;
+  }
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary):hover::after {
+    opacity: 1;
+  }
+  details[open] > :is(.nb-sidebar-row, summary)::after {
+    rotate: 90deg;
+  }
+  /* Right to left, the closed caret points the other way and opens downward. */
+  :is(.nb-sidebar-row, [data-nb-sidebar] details > summary):dir(rtl)::after {
+    rotate: 180deg;
+  }
+  details[open] > :is(.nb-sidebar-row, summary):dir(rtl)::after {
+    rotate: 90deg;
+  }
+  :is(.nb-sidebar-list, [data-nb-sidebar] details > ul) {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0.125rem 0 0;
+    margin-inline-start: 0.75rem;
+    border-inline-start: 1px solid var(--nb-border);
+    padding: 0;
+    padding-inline-start: 0.5rem;
+    list-style: none;
+  }
+  /* Safari still lays out closed <details> content in large trees. */
+  [data-nb-sidebar] details:not([open]) > ul {
+    display: none;
+  }
+  /* A top-level group reads as a section heading, set apart from the loose
+	   pages above it; consecutive groups keep the row spacing. */
+  [data-nb-sidebar] .top-level > li:not(:has(> details)) + li:has(> details) {
+    margin-top: 0.75rem;
+  }
+  [data-nb-sidebar] .top-level > li > details > summary {
+    color: var(--nb-foreground);
+    font-weight: 700;
+  }
+}
+
+/* ---- Mobile sidebar toggle ---- */
+
+/* Hide hamburger on pages without a sidebar dialog. */
+body:not(:has([data-mobile-sidebar])) [data-menu-btn] {
+  display: none;
+}
+
+/* Phones: the section tabs sit on a second header row. */
+@media (max-width: 47.999rem) {
+  :root:has([data-nb-header-tabs]) {
+    --nb-header-height: 5.5rem;
+  }
+}
+
+:is(button, [data-slot='button']):not(
+    :disabled,
+    [aria-disabled='true'],
+    [role='tab']
+  ):active {
+  background-image: linear-gradient(var(--nb-pressed), var(--nb-pressed));
+}
+
+[data-nb-tabs-trigger]::after {
+  content: attr(data-label) / '';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}

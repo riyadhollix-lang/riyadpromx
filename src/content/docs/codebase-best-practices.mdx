@@ -1,0 +1,199 @@
+---
+title: Codebase Best Practices
+sidebar:
+  label: Follow best-practices
+---
+
+## Styling a component
+
+We recommend styling components using our [design style guide](https://design-style-guide.freecodecamp.org/).
+
+The colors, fonts, and base styles are defined in the external [`@freecodecamp/ui`](https://github.com/freeCodeCamp/ui) component library. To contribute to this library, see our [component library contribution guide](/how-to-work-on-the-component-library/). This package provides:
+
+- Color variables and design tokens
+- Font definitions and typography
+- Tailwind CSS utilities and base styles
+- Reusable UI components
+
+You can import components from `@freecodecamp/ui` in your React code. The default client layout imports the package styles from `@freecodecamp/ui/dist/base.css`.
+
+We are strongly opinionated about adding new variables/tokens to the colors. After careful research, the colors have been chosen to respect the freeCodeCamp brand identity, developer experience, and accessibility.
+
+The `!important` keyword may be used to override values in some cases (e.g. accessibility concerns). You should add a comment describing the issue, so it doesn't get removed in future refactoring.
+
+### RTL support
+
+We are striving to support right-to-left (RTL) layout in the codebase for languages that are read in this direction. For this, you need to be mindful of how to style components. Here are some quick rules of thumb to follow:
+
+- Don't use `float` properties
+  - Use Flexbox and Grid layouts instead, as they have RTL support already built-in, and those will be easier to maintain and review.
+- Don't define the direction while using `margin` and `padding`: it may seem harmless to use `padding-right` and `margin-left`, but these directions aren't mirrored when the layout changes to RTL, and adding counter values for them in the RTL file makes maintaining the codebase harder.
+  - Use logical properties for them: You can add the same spacing by using `padding-inline-end` and `margin-inline-start`, and you won't need to worry about RTL layout, as they follow where the line starts and ends, and you won't need to add any extra values in the RTL files, so people won't need to remember to change the same values in two files.
+- Don't use `!important` in `font-family`: RTL layout uses different fonts compared to the LTR layout, when you add `!important` in the `font-family` property it affects the RTL layout too.
+
+## General JavaScript
+
+In most cases, our [linter](/how-to-setup-freecodecamp-locally/#local-machine-prerequisites) will warn of any formatting which goes against this codebase's preferred practice.
+
+It is encouraged to use functional components over class-based components.
+
+## Specific TypeScript
+
+### Migrating a JavaScript File to TypeScript
+
+#### Retaining Git File History
+
+Git does not record renames explicitly. It detects them by comparing file contents. Commit the rename before changing the contents so that Git can identify the renamed file when displaying its history.
+
+<Steps>
+
+1. Rename the file with `git mv`.
+2. Commit the rename without changing the file's contents.
+3. Refactor the renamed file to valid TypeScript.
+4. Commit the TypeScript migration separately.
+
+</Steps>
+
+Try the rename commit normally. If the pre-commit hook fails because the renamed file is not yet valid TypeScript, create the rename-only commit with `git commit --no-verify`. After refactoring the file, run `pnpm format` and `pnpm lint` before committing the TypeScript migration.
+
+:::note
+Editors such as VS Code may show the original file as deleted and the renamed file as new until you stage both paths. Use `git status` to check how Git classifies the change.
+:::
+
+### Naming Conventions
+
+#### Interfaces and Types
+
+For the most part, it is encouraged to use interface declarations over type declarations.
+
+React Component Props - suffix with `Props`
+
+```typescript
+interface MyComponentProps {}
+// type MyComponentProps = {};
+const MyComponent = (props: MyComponentProps) => {};
+```
+
+React Stateful Components - suffix with `State`
+
+```typescript
+interface MyComponentState {}
+// type MyComponentState = {};
+class MyComponent extends Component<MyComponentProps, MyComponentState> {}
+```
+
+Default - object name in PascalCase
+
+```typescript
+interface MyObject {}
+// type MyObject = {};
+const myObject: MyObject = {};
+```
+
+## Redux
+
+### Action Definitions
+
+```typescript
+enum AppActionTypes {
+  actionFunction = 'actionFunction'
+}
+
+export const actionFunction = (
+  arg: AppState['property']
+): ReducerPayload<AppActionTypes.actionFunction> => ({
+  type: AppActionTypes.actionFunction,
+  payload: arg
+});
+```
+
+### How to Reduce
+
+```typescript
+// Base reducer action without payload
+type ReducerBase<T> = { type: T };
+// Logic for handling optional payloads
+type ReducerPayload<T extends AppActionTypes> =
+  T extends AppActionTypes.actionFunction
+    ? ReducerBase<T> & {
+        payload: AppState['property'];
+      }
+    : ReducerBase<T>;
+
+// Switch reducer exported to Redux combineReducers
+export const reducer = (
+  state: AppState = initialState,
+  action: ReducerPayload<AppActionTypes>
+): AppState => {
+  switch (action.type) {
+    case AppActionTypes.actionFunction:
+      return { ...state, property: action.payload };
+    default:
+      return state;
+  }
+};
+```
+
+### How to Dispatch
+
+Within a component, import the actions and selectors needed.
+
+```tsx
+// Add type definition
+interface MyComponentProps {
+  actionFunction: typeof actionFunction;
+  value: AppState['property'];
+}
+// Connect to Redux store
+const mapDispatchToProps = {
+  actionFunction
+};
+// Example React Component connected to store
+const MyComponent = ({
+  actionFunction,
+  value
+}: MyComponentProps): JSX.Element => {
+  const handleClick = () => {
+    // Dispatch function
+    actionFunction(value);
+  };
+  return <button onClick={handleClick}>freeCodeCamp is awesome!</button>;
+};
+
+export default connect(null, mapDispatchToProps)(MyComponent);
+```
+
+## API
+
+### Testing
+
+The API uses Vitest. Test files use the `.test.ts` extension and are stored next to the source they cover. For example, tests for `api/src/utils/normalize.ts` belong in `api/src/utils/normalize.test.ts`.
+
+#### Unit Tests
+
+Unit tests isolate a function or module. Use fixtures or mocks when the behavior under test requires them.
+
+```text
+api/
+├── src/
+│   ├── utils.ts
+│   ├── utils.test.ts
+```
+
+#### Integration Tests
+
+Integration tests exercise routes through the Fastify test server. Store each route test next to its route and use the request helpers from `api/vitest.utils.ts`.
+
+```text
+api/
+├── src/
+│   ├── routes/
+│   │   ├── protected/
+│   │   │   ├── settings.ts
+│   │   │   ├── settings.test.ts
+```
+
+## Further Literature
+
+- [TypeScript Docs](https://www.typescriptlang.org/docs/)
+- [TypeScript with React CheatSheet](https://github.com/typescript-cheatsheets/react#readme)
